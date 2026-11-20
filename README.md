@@ -1,0 +1,44 @@
+# brightness-sync
+
+Makes an external monitor follow the MacBook's built-in screen brightness, with the same smooth fade.
+The brightness keys, the Control Centre slider and auto-brightness then control both screens.
+
+It only works with monitors whose brightness macOS can already change itself (the brightness slider
+appears for them in System Settings → Displays). It uses the same private macOS call as that slider
+(`DisplayServicesSetBrightness`), so it changes the real backlight. It doesn't darken the picture in
+software, and it doesn't send its own DDC commands.
+
+Tested with an SKG M27P6 over DisplayPort on an M4 Pro MacBook Pro.
+
+## Install
+
+```sh
+./install.sh                 # monitor follows the full 0–100% range
+./install.sh --min 0.2       # or limit it (here: never below 20%)
+./install.sh --uninstall
+```
+
+This copies the script to `~/.local/bin/` and installs a LaunchAgent (`local.brightness-sync`) that
+starts at login and restarts if it crashes. It uses the system `/usr/bin/python3` and needs no packages
+or build step. Errors go to `~/Library/Logs/brightness-sync.log`.
+
+## How it works
+
+- Checks the built-in screen's brightness 10 times a second. When it changes, the script fades every
+  external display macOS can dim towards the matching level, 60 steps a second, settling in about 0.4 s.
+- It only acts when the built-in brightness changes. If you change the monitor with its own slider, that
+  stays until the built-in brightness next changes, and the next fade starts from it.
+- It looks for connected displays every 2 seconds, so a monitor you plug in picks up the brightness
+  within 2 seconds. If the lid is closed there's nothing to follow, so it waits.
+
+## Tuning
+
+`EASE` near the top of the script sets the fade speed: lower is slower and softer, higher is snappier.
+After editing, re-run `./install.sh` (or edit the installed copy and run
+`launchctl kickstart -k gui/$(id -u)/local.brightness-sync`).
+
+## Check it's running
+
+```sh
+launchctl print gui/$(id -u)/local.brightness-sync | grep state
+```
