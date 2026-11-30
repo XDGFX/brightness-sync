@@ -28,6 +28,10 @@ or build step. Errors go to `~/Library/Logs/brightness-sync.log`.
   external display macOS can dim towards the matching level, 60 steps a second, settling in about 0.4 s.
 - It only acts when the built-in brightness changes. If you change the monitor with its own slider, that
   stays until the built-in brightness next changes, and the next fade starts from it.
+- When the built-in screen is at its lowest setting (backlight off), the monitor fades to its minimum
+  and then goes black. It does this by zeroing the monitor's colour curve, so the backlight stays on at
+  minimum but windows don't move. The picture comes back as soon as the built-in brightness goes up,
+  the lid closes, or the script stops.
 - It looks for connected displays every 2 seconds, so a monitor you plug in picks up the brightness
   within 2 seconds. If the lid is closed there's nothing to follow, so it waits.
 
