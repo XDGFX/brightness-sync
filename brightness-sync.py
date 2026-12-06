@@ -2,8 +2,9 @@
 """Mirror the built-in display's brightness to every external display macOS can dim natively.
 
 Usage: brightness-sync.py [--min 0.0] [--max 1.0]   (external range mapped onto the built-in 0..1)
+       brightness-sync.py --toggle                  (turn the external displays off, or back on)
 """
-import argparse, ctypes, ctypes.util, time
+import argparse, ctypes, ctypes.util, os, sys, time
 
 cf = ctypes.CDLL(ctypes.util.find_library("CoreFoundation"))
 cg = ctypes.CDLL(ctypes.util.find_library("CoreGraphics"))
@@ -27,6 +28,7 @@ DEFAULT_MODE = ctypes.c_void_p.in_dll(cf, "kCFRunLoopDefaultMode")
 p = argparse.ArgumentParser()
 p.add_argument("--min", type=float, default=0.0)
 p.add_argument("--max", type=float, default=1.0)
+p.add_argument("--toggle", action="store_true")
 args = p.parse_args()
 
 FRAME = 1 / 60        # step interval while easing
@@ -38,6 +40,52 @@ def displays():
     ids = (ctypes.c_uint32 * 16)(); n = ctypes.c_uint32()
     cg.CGGetOnlineDisplayList(16, ids, ctypes.byref(n))
     return list(ids[:n.value])
+
+# Turning a display off this way is the software equivalent of unplugging it: windows move to the
+# built-in screen and the monitor loses its signal. It lasts until turned back on or logout.
+DISABLED = os.path.expanduser("~/Library/Application Support/brightness-sync/disabled")
+cg.CGBeginDisplayConfiguration.argtypes = [ctypes.c_void_p]
+cg.CGSConfigureDisplayEnabled.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_bool]
+cg.CGCompleteDisplayConfiguration.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+FOR_SESSION = 1
+
+def set_enabled(ids, on):
+    cfg = ctypes.c_void_p()
+    cg.CGBeginDisplayConfiguration(ctypes.byref(cfg))
+    for d in ids:
+        cg.CGSConfigureDisplayEnabled(cfg, d, on)
+    cg.CGCompleteDisplayConfiguration(cfg, FOR_SESSION)
+
+def toggle():
+    online = displays()
+    builtin = [d for d in online if cg.CGDisplayIsBuiltin(d)]
+    externals = [d for d in online if d not in builtin]
+    if externals:
+        if not builtin:
+            sys.exit("Not turning off the only screen (is the lid closed?)")
+        os.makedirs(os.path.dirname(DISABLED), exist_ok=True)
+        with open(DISABLED, "w") as f:
+            f.write(" ".join(map(str, externals)))
+        set_enabled(externals, False)
+        return
+    try:
+        with open(DISABLED) as f:
+            ids = [int(x) for x in f.read().split()]
+    except (OSError, ValueError):
+        # No record: try every known display that isn't online and is a real monitor. The full list
+        # also holds placeholders with no vendor, which shouldn't be touched.
+        all_ids = (ctypes.c_uint32 * 16)(); n = ctypes.c_uint32()
+        cg.CGSGetDisplayList(16, all_ids, ctypes.byref(n))
+        ids = [d for d in all_ids[:n.value] if d not in online and cg.CGDisplayVendorNumber(d)]
+    set_enabled(ids, True)
+    try:
+        os.remove(DISABLED)
+    except OSError:
+        pass
+
+if args.toggle:
+    toggle()
+    sys.exit()
 
 def blank(ds_):
     # Zero gamma: the picture goes black but windows stay put. macOS undoes it if this process exits.
