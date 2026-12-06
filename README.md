@@ -22,6 +22,22 @@ This copies the script to `~/.local/bin/` and installs a LaunchAgent (`local.bri
 starts at login and restarts if it crashes. It uses the system `/usr/bin/python3` and needs no packages
 or build step. Errors go to `~/Library/Logs/brightness-sync.log`.
 
+It also installs **Toggle External Display** in `~/Applications`. Open it from Spotlight, the Apps list
+or the Dock to turn the external monitors off, and again to turn them back on. The command line
+equivalent is `~/.local/bin/brightness-sync.py --toggle`.
+
+## Turning the monitor off
+
+The toggle disables the monitor in software, much like unplugging it. Windows move to the built-in
+screen and the monitor loses its signal and goes into its own standby. It uses the private
+`CGSConfigureDisplayEnabled` call, which display utilities use for their "disconnect" button.
+
+- It won't turn the monitor off if the built-in screen is off (lid closed), since that would leave
+  you with no screen.
+- The monitor comes back by itself when you log out or restart.
+- The IDs of the displays it turned off are kept in `~/Library/Application Support/brightness-sync/`
+  so it brings back exactly those.
+
 ## How it works
 
 - Sleeps until macOS reports that the built-in screen's brightness changed
