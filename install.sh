@@ -5,7 +5,7 @@ set -e
 label=local.brightness-sync
 script=$HOME/.local/bin/brightness-sync.py
 plist=$HOME/Library/LaunchAgents/$label.plist
-app="$HOME/Applications/Toggle External Display.app"
+app="/Applications/Toggle External Display.app"
 
 launchctl bootout gui/$(id -u)/$label 2>/dev/null || true
 if [[ $1 == --uninstall ]]; then

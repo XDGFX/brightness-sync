@@ -22,7 +22,7 @@ This copies the script to `~/.local/bin/` and installs a LaunchAgent (`local.bri
 starts at login and restarts if it crashes. It uses the system `/usr/bin/python3` and needs no packages
 or build step. Errors go to `~/Library/Logs/brightness-sync.log`.
 
-It also installs **Toggle External Display** in `~/Applications`. Open it from Spotlight, the Apps list
+It also installs **Toggle External Display** in `/Applications`. Open it from Spotlight, the Apps list
 or the Dock to turn the external monitors off, and again to turn them back on. The command line
 equivalent is `~/.local/bin/brightness-sync.py --toggle`.
 
